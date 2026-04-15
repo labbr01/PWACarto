@@ -1,14 +1,18 @@
-const CACHE_NAME = "pwa-carto-v3";
+const CACHE_NAME = "pwa-carto-v8";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./manifest.webmanifest",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
   "./README_DEV.md",
   "./src/app.js",
   "./src/components/app-shell.js",
   "./src/components/map-view.js",
   "./src/components/data-panel.js",
+  "./src/services/arcgis-service.js",
+  "./src/services/local-cache.js",
   "./vendor/duckdb/duckdb-browser-mvp.worker.js",
   "./vendor/duckdb/duckdb-mvp.wasm",
   "./vendor/duckdb/duckdb-browser-eh.worker.js",

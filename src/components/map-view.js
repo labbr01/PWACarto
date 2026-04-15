@@ -2,6 +2,8 @@ class MapView extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
+    this.boundOnGeoJsonEvent = (event) => this.renderGeoJson(event.detail);
+    this.boundOnClearOverlays = () => this.clearExtractOverlays();
     this.shadowRoot.innerHTML = `
       <style>
         :host {
@@ -88,6 +90,10 @@ class MapView extends HTMLElement {
       });
 
       this.map.addControl(new maplibregl.NavigationControl(), "top-right");
+      this.map.on("load", () => this.publishMapState());
+      this.map.on("moveend", () => this.publishMapState());
+      window.addEventListener("pwa-carto-display-geojson", this.boundOnGeoJsonEvent);
+      window.addEventListener("pwa-carto-clear-map-overlays", this.boundOnClearOverlays);
     } catch (error) {
       console.error("MapLibre init failed", error);
       errorTarget.classList.add("visible");
@@ -96,9 +102,157 @@ class MapView extends HTMLElement {
   }
 
   disconnectedCallback() {
+    window.removeEventListener("pwa-carto-display-geojson", this.boundOnGeoJsonEvent);
+    window.removeEventListener("pwa-carto-clear-map-overlays", this.boundOnClearOverlays);
     if (this.map) {
       this.map.remove();
       this.map = null;
+    }
+  }
+
+  clearExtractOverlays() {
+    if (!this.map) {
+      return;
+    }
+
+    for (const layerKey of ["polygons", "points"]) {
+      const sourceId = `extract-${layerKey}`;
+      const fillLayerId = `${sourceId}-fill`;
+      const lineLayerId = `${sourceId}-line`;
+      const pointLayerId = `${sourceId}-point`;
+
+      if (this.map.getLayer(fillLayerId)) {
+        this.map.removeLayer(fillLayerId);
+      }
+      if (this.map.getLayer(lineLayerId)) {
+        this.map.removeLayer(lineLayerId);
+      }
+      if (this.map.getLayer(pointLayerId)) {
+        this.map.removeLayer(pointLayerId);
+      }
+      if (this.map.getSource(sourceId)) {
+        this.map.removeSource(sourceId);
+      }
+    }
+  }
+
+  publishMapState() {
+    if (!this.map) {
+      return;
+    }
+
+    const center = this.map.getCenter();
+    window.dispatchEvent(
+      new CustomEvent("map-state-changed", {
+        detail: {
+          center: {
+            lng: center.lng,
+            lat: center.lat
+          },
+          zoom: this.map.getZoom()
+        }
+      })
+    );
+  }
+
+  renderGeoJson(detail) {
+    if (!this.map || !detail || !detail.geojson || !detail.layerKey) {
+      return;
+    }
+
+    const sourceId = `extract-${detail.layerKey}`;
+    const fillLayerId = `${sourceId}-fill`;
+    const lineLayerId = `${sourceId}-line`;
+    const pointLayerId = `${sourceId}-point`;
+
+    if (this.map.getLayer(fillLayerId)) {
+      this.map.removeLayer(fillLayerId);
+    }
+    if (this.map.getLayer(lineLayerId)) {
+      this.map.removeLayer(lineLayerId);
+    }
+    if (this.map.getLayer(pointLayerId)) {
+      this.map.removeLayer(pointLayerId);
+    }
+    if (this.map.getSource(sourceId)) {
+      this.map.removeSource(sourceId);
+    }
+
+    this.map.addSource(sourceId, {
+      type: "geojson",
+      data: detail.geojson
+    });
+
+    this.map.addLayer({
+      id: fillLayerId,
+      type: "fill",
+      source: sourceId,
+      filter: ["==", ["geometry-type"], "Polygon"],
+      paint: {
+        "fill-color": detail.color || "#ff8c42",
+        "fill-opacity": 0.25
+      }
+    });
+
+    this.map.addLayer({
+      id: lineLayerId,
+      type: "line",
+      source: sourceId,
+      filter: [
+        "any",
+        ["==", ["geometry-type"], "Polygon"],
+        ["==", ["geometry-type"], "LineString"],
+        ["==", ["geometry-type"], "MultiLineString"]
+      ],
+      paint: {
+        "line-color": detail.color || "#ff8c42",
+        "line-width": 1.5
+      }
+    });
+
+    this.map.addLayer({
+      id: pointLayerId,
+      type: "circle",
+      source: sourceId,
+      filter: [
+        "any",
+        ["==", ["geometry-type"], "Point"],
+        ["==", ["geometry-type"], "MultiPoint"]
+      ],
+      paint: {
+        "circle-color": detail.color || "#1f78b4",
+        "circle-radius": 4,
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 1
+      }
+    });
+
+    const bounds = new window.maplibregl.LngLatBounds();
+    for (const feature of detail.geojson.features || []) {
+      const geometry = feature.geometry;
+      if (!geometry) {
+        continue;
+      }
+      this.extendBounds(bounds, geometry.coordinates);
+    }
+
+    if (!bounds.isEmpty()) {
+      this.map.fitBounds(bounds, { padding: 30, maxZoom: 18, duration: 450 });
+    }
+  }
+
+  extendBounds(bounds, coordinates) {
+    if (!Array.isArray(coordinates)) {
+      return;
+    }
+
+    if (coordinates.length >= 2 && typeof coordinates[0] === "number" && typeof coordinates[1] === "number") {
+      bounds.extend([coordinates[0], coordinates[1]]);
+      return;
+    }
+
+    for (const c of coordinates) {
+      this.extendBounds(bounds, c);
     }
   }
 }
