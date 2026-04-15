@@ -93,7 +93,7 @@ class DataPanel extends HTMLElement {
 
       out.textContent = "Test en cours...";
       const duckdb = await import("https://esm.sh/@duckdb/duckdb-wasm@1.29.0");
-      const assetBaseUrl = new URL("/vendor/duckdb/", window.location.href).toString();
+      const assetBaseUrl = new URL("./vendor/duckdb/", document.baseURI).toString();
 
       const localBundles = {
         mvp: {
