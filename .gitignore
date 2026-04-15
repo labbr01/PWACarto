@@ -1,0 +1,6 @@
+certs/
+__pycache__/
+*.pyc
+.venv/
+PLAN_TRAVAIL_PWA_CARTO.md
+PHASE_0_CADRAGE.md

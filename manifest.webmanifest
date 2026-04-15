@@ -1,0 +1,10 @@
+{
+  "name": "PWA Carto Demo",
+  "short_name": "PWACarto",
+  "description": "Demonstration PWA cartographique avec donnees locales.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f2efe8",
+  "theme_color": "#153243",
+  "icons": []
+}
